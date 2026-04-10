@@ -1,0 +1,229 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model calendars {
+  id             String       @id @db.VarChar(128)
+  sourceId       String       @unique @db.VarChar(128)
+  competitionId  String       @db.VarChar(128)
+  teamId         String       @db.VarChar(128)
+  name           String       @db.VarChar(255)
+  seasonLabel    String?      @db.VarChar(128)
+  visibleContext String?      @db.VarChar(255)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime
+  competitions   competitions @relation(fields: [competitionId], references: [id])
+  teams          teams        @relation(fields: [teamId], references: [id])
+  rounds         rounds[]
+
+  @@index([competitionId])
+  @@index([teamId])
+}
+
+model competitions {
+  id           String               @id @db.VarChar(128)
+  sourceId     String               @unique @db.VarChar(128)
+  teamId       String               @db.VarChar(128)
+  name         String               @db.VarChar(255)
+  season       String               @db.VarChar(64)
+  sourceSystem String?              @db.VarChar(64)
+  externalCode String?              @db.VarChar(128)
+  groupName    String?              @db.VarChar(255)
+  status       competitions_status?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime
+  calendars    calendars[]
+  teams        teams                @relation(fields: [teamId], references: [id])
+  standings    standings[]
+
+  @@index([status])
+  @@index([teamId])
+}
+
+model matches {
+  id           String         @id @db.VarChar(128)
+  sourceId     String         @unique @db.VarChar(128)
+  roundId      String         @db.VarChar(128)
+  homeTeamName String         @db.VarChar(255)
+  awayTeamName String         @db.VarChar(255)
+  kickoffAt    String         @db.VarChar(64)
+  status       matches_status
+  result       String?        @db.VarChar(64)
+  homeScore    Int?
+  awayScore    Int?
+  venue        String?        @db.VarChar(255)
+  sourceUrl    String?        @db.Text
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime
+  rounds       rounds         @relation(fields: [roundId], references: [id])
+
+  @@index([roundId])
+  @@index([status])
+}
+
+model rounds {
+  id         String         @id @db.VarChar(128)
+  sourceId   String         @unique @db.VarChar(128)
+  calendarId String         @db.VarChar(128)
+  name       String         @db.VarChar(255)
+  roundOrder Int
+  number     Int?
+  dateLabel  String?        @db.VarChar(64)
+  status     rounds_status?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime
+  matches    matches[]
+  calendars  calendars      @relation(fields: [calendarId], references: [id])
+
+  @@index([calendarId])
+  @@index([number])
+  @@index([roundOrder])
+  @@index([status])
+}
+
+model source_references {
+  id               String    @id @db.VarChar(128)
+  entity           String    @db.VarChar(64)
+  entityType       String?   @db.VarChar(64)
+  internalId       String    @db.VarChar(128)
+  internalName     String?   @db.VarChar(255)
+  sourceId         String?   @db.VarChar(128)
+  sourceName       String?   @db.VarChar(255)
+  sourceClubName   String?   @db.VarChar(255)
+  sourceSystem     String?   @db.VarChar(64)
+  sourceEntityType String?   @db.VarChar(64)
+  sourceUrl        String?   @db.Text
+  navigation       Json?
+  notes            String?   @db.Text
+  metadata         Json?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime
+  lastSeenAt       DateTime?
+
+  @@index([entityType])
+  @@index([entity])
+  @@index([internalId, entityType, sourceSystem])
+  @@index([internalId, entity, sourceSystem])
+  @@index([internalId])
+  @@index([sourceId])
+  @@index([sourceSystem])
+}
+
+model standings {
+  id             String       @id @db.VarChar(128)
+  sourceId       String       @db.VarChar(128)
+  competitionId  String       @db.VarChar(128)
+  teamName       String       @db.VarChar(255)
+  position       Int
+  points         Int
+  played         Int?
+  won            Int?
+  drawn          Int?
+  lost           Int?
+  goalsFor       Int?
+  goalsAgainst   Int?
+  goalDifference Int?
+  sourceUrl      String?      @db.Text
+  capturedAt     DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime
+  competitions   competitions @relation(fields: [competitionId], references: [id])
+
+  @@index([capturedAt])
+  @@index([competitionId, capturedAt])
+  @@index([competitionId])
+}
+
+model sync_batch_runs {
+  id           String                 @id @db.VarChar(128)
+  startedAt    DateTime
+  finishedAt   DateTime?
+  status       sync_batch_runs_status
+  totalTeams   Int
+  successCount Int
+  partialCount Int
+  failedCount  Int
+  teamIds      Json
+  summary      Json?
+  errorMessage String?                @db.Text
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime
+
+  @@index([startedAt])
+  @@index([status])
+}
+
+model sync_runs {
+  id           String           @id @db.VarChar(128)
+  teamId       String           @db.VarChar(128)
+  sourceSystem String?          @db.VarChar(64)
+  accessMode   String?          @db.VarChar(32)
+  status       sync_runs_status
+  startedAt    DateTime
+  finishedAt   DateTime?
+  summary      Json?
+  errorMessage String?          @db.Text
+  issues       Json?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime
+  teams        teams            @relation(fields: [teamId], references: [id])
+
+  @@index([startedAt])
+  @@index([status])
+  @@index([teamId])
+}
+
+model teams {
+  id           String         @id @db.VarChar(128)
+  clubId       String         @db.VarChar(128)
+  name         String?        @db.VarChar(255)
+  slug         String?        @db.VarChar(255)
+  season       String?        @db.VarChar(64)
+  active       Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime
+  calendars    calendars[]
+  competitions competitions[]
+  sync_runs    sync_runs[]
+
+  @@index([active])
+  @@index([clubId])
+}
+
+enum sync_batch_runs_status {
+  running
+  success
+  partial_success
+  failed
+}
+
+enum sync_runs_status {
+  running
+  completed
+  completed_with_warnings
+  failed
+}
+
+enum matches_status {
+  scheduled
+  in_progress
+  played
+  final
+  provisional
+}
+
+enum rounds_status {
+  scheduled
+  in_progress
+  completed
+}
+
+enum competitions_status {
+  active
+  inactive
+}
